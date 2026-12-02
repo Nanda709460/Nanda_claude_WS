@@ -23,6 +23,7 @@ const REGISTERED_IDS = [
   'range-from',
   'range-to',
   'range-apply',
+  'theme-toggle',
   'preset-7',
   'preset-30',
   'preset-90',
@@ -157,9 +158,18 @@ function createFakeApi(overrides) {
 /**
  * Load the page and start the app against a fake API. `overrides` replaces any of the
  * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing).
+ * `localStorage` (an object of key/value pairs) is written before the app starts.
  * Returns { app, api, document, module } once the initial load has finished.
  */
 async function loadApp(overrides) {
+  // Each load starts from a fresh browser: no saved theme, no theme on <html>.
+  // jsdom keeps localStorage and <html> between tests in the same file otherwise.
+  localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+  Object.entries((overrides && overrides.localStorage) || {}).forEach(([key, value]) => {
+    localStorage.setItem(key, value);
+  });
+
   const html = readIndexHtml();
   const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/);
   document.body.innerHTML = bodyMatch[1].replace(/<script[^>]*><\/script>/g, '');
