@@ -102,6 +102,14 @@
     return Math.round((parseIso(iso) - parseIso(today)) / 86400000);
   }
 
+  /**
+   * 'light' or 'dark'. Anything else (nothing stored, a bad value) is dark: the dashboard
+   * is dark by default and ignores the OS colour setting (TODO-231, AC-4).
+   */
+  function normalizeTheme(value) {
+    return value === 'light' ? 'light' : 'dark';
+  }
+
   // ---------- App ----------
 
   function initApp(document, fetchImpl) {
@@ -122,13 +130,15 @@
       chartOnTime: document.getElementById('chart-on-time'),
       chartTickets: document.getElementById('chart-tickets'),
       lateBody: document.getElementById('late-body'),
-      vendors: document.getElementById('vendors-list')
+      vendors: document.getElementById('vendors-list'),
+      themeToggle: document.getElementById('theme-toggle')
     };
 
     var state = {
       today: null,
       from: null,
       to: null,
+      theme: null,
       preset: DEFAULT_PRESET_DAYS,
       kpis: null,
       onTime: [],
@@ -333,6 +343,39 @@
       return load(range.from, range.to);
     }
 
+    // ---------- Theme ----------
+
+    var THEME_KEY = 'ops-theme';
+
+    /** The saved theme. Storage can be unavailable (private mode, disabled), then dark. */
+    function readTheme() {
+      try {
+        return normalizeTheme(localStorage.getItem(THEME_KEY));
+      } catch (err) {
+        return normalizeTheme(null);
+      }
+    }
+
+    /** Sets data-theme on <html> and labels the button with the theme a click switches to. */
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      els.themeToggle.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+    }
+
+    function toggleTheme() {
+      var next = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (err) {
+        // Storage unavailable: the choice lasts until the page is reloaded.
+      }
+    }
+
+    els.themeToggle.addEventListener('click', toggleTheme);
+    applyTheme(readTheme());
+
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();
       state.preset = null;
@@ -372,7 +415,8 @@
     formatMoney: formatMoney,
     barWidths: barWidths,
     applyPreset: applyPreset,
-    daysUntil: daysUntil
+    daysUntil: daysUntil,
+    normalizeTheme: normalizeTheme
   };
 
   if (typeof module !== 'undefined') {
